@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Hollow Essential Key pill silhouette (no opaque fill so monochrome tint keeps interior transparent) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.2"
+        android:pathData="M43,27 L65,27 A12,12 0 0 1 77,39 L77,69 A12,12 0 0 1 65,81 L43,81 A12,12 0 0 1 31,69 L31,39 A12,12 0 0 1 43,27 Z" />
+
+    <!-- Central Nothing dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,45m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+
+    <!-- Minimal dot-matrix indicator dots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44.5,63m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,63m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M63.5,63m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+</vector>

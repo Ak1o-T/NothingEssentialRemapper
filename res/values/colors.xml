@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nothing_bg">#000000</color>
+    <color name="nothing_surface">#141416</color>
+    <color name="nothing_surface_elevated">#1E1E22</color>
+    <color name="nothing_border">#2A2A30</color>
+    <color name="nothing_text_primary">#F5F5F7</color>
+    <color name="nothing_text_secondary">#8E8E93</color>
+    <color name="nothing_red">#D71921</color>
+    <color name="nothing_green">#30D158</color>
+    <color name="nothing_amber">#FFD60A</color>
+</resources>

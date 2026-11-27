@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Essential Remapper</string>
+    <string name="accessibility_service_label">Essential Key Remapper</string>
+    <string name="accessibility_service_desc">Перехватывает нажатия физической кнопки Essential Key для выполнения выбранных жестов и действий.</string>
+</resources>

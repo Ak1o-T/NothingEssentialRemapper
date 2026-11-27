@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Essential Key pill silhouette -->
+    <path
+        android:fillColor="#1A1A1F"
+        android:strokeColor="#F5F5F7"
+        android:strokeWidth="2.4"
+        android:pathData="M43,28 L65,28 A11,11 0 0 1 76,39 L76,69 A11,11 0 0 1 65,80 L43,80 A11,11 0 0 1 32,69 L32,39 A11,11 0 0 1 43,28 Z" />
+
+    <!-- Subtle inner pill bevel -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#383842"
+        android:strokeWidth="1"
+        android:pathData="M44,31.5 L64,31.5 A7.5,7.5 0 0 1 71.5,39 L71.5,69 A7.5,7.5 0 0 1 64,76.5 L44,76.5 A7.5,7.5 0 0 1 36.5,69 L36.5,39 A7.5,7.5 0 0 1 44,31.5 Z" />
+
+    <!-- Red glow halo -->
+    <path
+        android:fillColor="#44D71921"
+        android:pathData="M54,46m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+
+    <!-- Signature Nothing red dot -->
+    <path
+        android:fillColor="#D71921"
+        android:pathData="M54,46m-6.5,0a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0" />
+
+    <!-- Minimal dot-matrix indicator bars below the red dot -->
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M46,61m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <path
+        android:fillColor="#8E8E93"
+        android:pathData="M54,61m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <path
+        android:fillColor="#D71921"
+        android:pathData="M62,61m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>
