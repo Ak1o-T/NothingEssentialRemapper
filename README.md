@@ -40,6 +40,10 @@ The project builds directly with `aapt2`, `kotlinc`, `R8`, and `uber-apk-signer`
 
 > Make sure `BUILD_ENV` in `build.sh` points to your Android SDK `android.jar`, `aapt2`, `r8.jar`, `uber-apk-signer.jar`, and JDK 17, and `tools/kotlinc` contains the Kotlin compiler.
 
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
+
 ---
 
 <a id="essential-remapper-ru"></a>
@@ -81,3 +85,7 @@ The project builds directly with `aapt2`, `kotlinc`, `R8`, and `uber-apk-signer`
 ```
 
 > Перед сборкой убедитесь, что в `build.sh` переменная `BUILD_ENV` указывает на каталог с `android.jar`, `aapt2`, `r8.jar`, `uber-apk-signer.jar` и JDK 17, а в `tools/kotlinc` находится компилятор Kotlin.
+
+## Лицензия
+
+Проект распространяется под лицензией [GNU General Public License v3.0](LICENSE).
