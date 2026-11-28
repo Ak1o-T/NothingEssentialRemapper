@@ -273,28 +273,7 @@ object AboutSheet {
 
         sheet.visibility = View.INVISIBLE
         dialog.setContentView(rootContainer)
-        dialog.window?.apply {
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setWindowAnimations(0)
-            setBackgroundDrawableResource(android.R.color.transparent)
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            setDecorFitsSystemWindows(false)
-            statusBarColor = Color.TRANSPARENT
-            navigationBarColor = Color.TRANSPARENT
-            navigationBarDividerColor = Color.TRANSPARENT
-            isNavigationBarContrastEnforced = false
-            isStatusBarContrastEnforced = false
-            decorView.windowInsetsController?.setSystemBarsAppearance(
-                if (NothingTheme.isLightTheme) {
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                } else {
-                    0
-                },
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            )
-        }
+        NothingTheme.applySheetDialogWindow(dialog.window)
         dialog.show()
         sheet.post {
             val h = if (sheet.height > 0) sheet.height.toFloat() else dp(460).toFloat()

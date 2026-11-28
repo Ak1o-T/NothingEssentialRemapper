@@ -109,19 +109,63 @@ object NothingTheme {
 
         if (context is Activity) {
             activityThemeSig.putIfAbsent(context, "$bgInt:$surfaceInt:$accentInt:$isLightTheme")
-            context.window?.apply {
-                statusBarColor = bgInt
-                navigationBarColor = bgInt
-                decorView.windowInsetsController?.setSystemBarsAppearance(
-                    if (isLightTheme) {
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    } else {
-                        0
-                    },
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                )
+            applySystemBars(context)
+        }
+    }
+
+    fun applySystemBars(activity: Activity) {
+        val window = activity.window ?: return
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bgInt))
+        applyEdgeToEdgeBars(window)
+    }
+
+    fun applySheetDialogWindow(window: android.view.Window?) {
+        if (window == null) return
+        window.setLayout(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        window.setWindowAnimations(0)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        applyEdgeToEdgeBars(window)
+    }
+
+    private fun applyEdgeToEdgeBars(window: android.view.Window) {
+        window.setDecorFitsSystemWindows(false)
+        @Suppress("DEPRECATION")
+        window.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+        )
+        @Suppress("DEPRECATION")
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+            window.navigationBarDividerColor = Color.TRANSPARENT
+        }
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+
+        val applyAppearance = {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val appearance = if (isLightTheme) mask else 0
+            window.decorView.windowInsetsController?.setSystemBarsAppearance(appearance, mask)
+            if (android.os.Build.VERSION.SDK_INT < 35) {
+                @Suppress("DEPRECATION")
+                val vis = window.decorView.systemUiVisibility
+                @Suppress("DEPRECATION")
+                val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (isLightTheme) (vis or lightFlags) else (vis and lightFlags.inv())
+            }
+        }
+        applyAppearance()
+        window.decorView.post {
+            if (window.decorView.isAttachedToWindow) {
+                applyAppearance()
             }
         }
     }
