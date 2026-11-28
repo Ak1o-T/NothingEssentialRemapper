@@ -243,6 +243,39 @@ object CalibrationSheet {
         actionBtn.addView(actionLabel)
         sheet.addView(actionBtn)
 
+        val resetBtn = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = NothingTheme.rippleBg(activity, NothingTheme.surfaceInt, 18)
+            clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        resetBtn.addView(TextView(activity).apply {
+            text = AppStrings.str("cal_reset_essential")
+            setTextColor(NothingTheme.textSecondaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = NothingTheme.ndot
+            letterSpacing = 0.06f
+        })
+        sheet.addView(resetBtn)
+
+        fun formatKeyLabel(keyCode: Int, scanCode: Int): String {
+            return if (keyCode > 0) {
+                android.view.KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_")
+            } else if (scanCode == 250) {
+                "ESSENTIAL KEY"
+            } else {
+                "SCAN $scanCode"
+            }
+        }
+
         fun setDotColor(hex: String) {
             statusDot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -250,16 +283,36 @@ object CalibrationSheet {
             }
         }
 
+        fun updateResetVisibility() {
+            resetBtn.visibility = if (config.keyCode != -1 || config.scanCode != 250) View.VISIBLE else View.GONE
+        }
+
         fun applySavedReadout(keyCode: Int, scanCode: Int, badge: String, msg: String) {
             statusBadge.text = badge
             statusBadge.setTextColor(Color.parseColor(NothingTheme.ACCENT_GREEN))
             setDotColor(NothingTheme.ACCENT_GREEN)
-            statusText.text = msg
+            statusText.text = "$msg (${formatKeyLabel(keyCode, scanCode)})"
             keyCodeVal.text = if (keyCode >= 0) keyCode.toString() else "—"
             scanCodeVal.text = if (scanCode > 0) scanCode.toString() else "—"
             val green = Color.parseColor(NothingTheme.ACCENT_GREEN)
             keyCodeVal.setTextColor(if (keyCode >= 0) green else NothingTheme.textSecondaryInt)
             scanCodeVal.setTextColor(if (scanCode > 0) green else NothingTheme.textSecondaryInt)
+            updateResetVisibility()
+        }
+
+        resetBtn.setOnClickListener {
+            EssentialAccessibilityService.calibrationListener = null
+            config.keyCode = -1
+            config.scanCode = 250
+            applySavedReadout(
+                -1,
+                250,
+                AppStrings.str("cal_saved_badge"),
+                AppStrings.str("cal_saved_msg")
+            )
+            actionLabel.text = AppStrings.str("cal_recalibrate")
+            actionLabel.setTextColor(NothingTheme.textPrimaryInt)
+            onCalibrated?.invoke()
         }
 
         fun startListening() {

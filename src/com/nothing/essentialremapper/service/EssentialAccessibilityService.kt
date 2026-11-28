@@ -32,12 +32,9 @@ class EssentialAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val listener = calibrationListener
         if (listener != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            // Ignore standard volume/power/back/home keys during calibration unless explicitly pressed
-            if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
-                event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
-                event.keyCode != KeyEvent.KEYCODE_POWER &&
-                event.keyCode != KeyEvent.KEYCODE_BACK
-            ) {
+            // Allow calibrating any physical button (Volume, Camera, Side/Essential, Headset, etc.);
+            // only ignore Back so the user can still close the calibration sheet.
+            if (event.keyCode != KeyEvent.KEYCODE_BACK) {
                 config.keyCode = event.keyCode
                 config.scanCode = event.scanCode
                 calibrationListener = null
