@@ -34,6 +34,7 @@ class BehaviourActivity : Activity() {
         NothingTheme.initFonts(this)
         config = ConfigStore(this)
         setContentView(buildUi())
+        NothingTheme.registerBackHandler(this)
     }
 
     override fun onResume() {
@@ -177,11 +178,6 @@ class BehaviourActivity : Activity() {
 
         NothingTheme.animateEntrance(root)
         return scroll
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        NothingTheme.finishWithSlide(this)
     }
 
     private fun sliderBlock(

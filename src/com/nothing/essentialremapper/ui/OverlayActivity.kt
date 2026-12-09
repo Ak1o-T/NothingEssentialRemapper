@@ -51,6 +51,7 @@ class OverlayActivity : Activity() {
         config = ConfigStore(this)
         AppStrings.sync(this)
         setContentView(buildUi())
+        NothingTheme.registerBackHandler(this)
     }
 
     override fun onResume() {
@@ -2009,11 +2010,6 @@ class OverlayActivity : Activity() {
         permRow.summaryView.setTextColor(
             Color.parseColor(if (ok) NothingTheme.ACCENT_GREEN else NothingTheme.ACCENT_RED)
         )
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        NothingTheme.finishWithSlide(this)
     }
 
     private fun dp(value: Int): Int = NothingTheme.dp(this, value)

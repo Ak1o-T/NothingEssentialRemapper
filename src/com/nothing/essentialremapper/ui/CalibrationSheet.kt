@@ -29,7 +29,11 @@ import com.nothing.essentialremapper.service.EssentialAccessibilityService
  */
 object CalibrationSheet {
 
-    fun show(activity: Activity, onCalibrated: (() -> Unit)? = null) {
+    fun show(
+        activity: Activity,
+        onKeyCaptured: ((keyCode: Int, scanCode: Int) -> Unit)? = null,
+        onCalibrated: (() -> Unit)? = null
+    ) {
         NothingTheme.initFonts(activity)
         val config = ConfigStore(activity)
         val dialog = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
@@ -354,6 +358,11 @@ object CalibrationSheet {
                 activity.runOnUiThread {
                     if (!dialog.isShowing || isDismissing) return@runOnUiThread
                     EssentialAccessibilityService.calibrationListener = null
+                    if (onKeyCaptured != null) {
+                        onKeyCaptured(keyCode, scanCode)
+                        dismissAnimated()
+                        return@runOnUiThread
+                    }
                     config.keyCode = keyCode
                     config.scanCode = scanCode
                     applySavedReadout(
@@ -370,7 +379,7 @@ object CalibrationSheet {
             }
         }
 
-        if (EssentialAccessibilityService.instance != null && (config.scanCode > 0 || config.keyCode >= 0)) {
+        if (onKeyCaptured == null && EssentialAccessibilityService.instance != null && (config.scanCode > 0 || config.keyCode >= 0)) {
             applySavedReadout(
                 config.keyCode,
                 config.scanCode,

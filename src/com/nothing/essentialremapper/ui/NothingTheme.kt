@@ -567,8 +567,19 @@ object NothingTheme {
     }
 
     @Suppress("DEPRECATION")
+    fun registerBackHandler(activity: Activity) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) {
+                finishWithSlide(activity)
+            }
+        }
+    }
+
     fun finishWithSlide(activity: Activity) {
         activity.finish()
+        @Suppress("DEPRECATION")
         activity.overridePendingTransition(
             com.nothing.essentialremapper.R.anim.slide_in_left,
             com.nothing.essentialremapper.R.anim.slide_out_right

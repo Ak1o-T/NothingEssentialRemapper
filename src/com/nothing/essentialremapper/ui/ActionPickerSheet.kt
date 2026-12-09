@@ -138,6 +138,13 @@ object ActionPickerSheet {
         ActionType.LAUNCH_APP -> R.drawable.ic_act_launch_app
         ActionType.APP_SHORTCUT -> R.drawable.ic_act_shortcut
         ActionType.SPECIFIC_ACTIVITY -> R.drawable.ic_act_activity
+        ActionType.LOCK_SCREEN -> R.drawable.ic_act_lock
+        ActionType.NOTIFICATIONS -> R.drawable.ic_act_notif
+        ActionType.QUICK_SETTINGS -> R.drawable.ic_act_qs
+        ActionType.NAV_BACK -> R.drawable.ic_act_back
+        ActionType.NAV_HOME -> R.drawable.ic_act_home
+        ActionType.NAV_RECENTS -> R.drawable.ic_act_recents
+        ActionType.SPLIT_SCREEN -> R.drawable.ic_act_split
         ActionType.NONE -> R.drawable.ic_act_clear
     }
 
@@ -561,6 +568,13 @@ object ActionPickerSheet {
             ActionEntry(AppStrings.actionLabel(ActionType.MEDIA_PLAY_PAUSE), AppStrings.str("picker_sub_play_pause"), ActionType.MEDIA_PLAY_PAUSE, "media play pause музыка пауза"),
             ActionEntry(AppStrings.actionLabel(ActionType.MEDIA_NEXT), AppStrings.str("picker_sub_next"), ActionType.MEDIA_NEXT, "media next track следующий трек"),
             ActionEntry(AppStrings.actionLabel(ActionType.MEDIA_PREV), AppStrings.str("picker_sub_prev"), ActionType.MEDIA_PREV, "media previous track предыдущий трек"),
+            ActionEntry(AppStrings.actionLabel(ActionType.LOCK_SCREEN), AppStrings.str("picker_sub_lock"), ActionType.LOCK_SCREEN, "lock screen блокировка экран выключить"),
+            ActionEntry(AppStrings.actionLabel(ActionType.NOTIFICATIONS), AppStrings.str("picker_sub_notif"), ActionType.NOTIFICATIONS, "notifications shade шторка уведомления"),
+            ActionEntry(AppStrings.actionLabel(ActionType.QUICK_SETTINGS), AppStrings.str("picker_sub_qs"), ActionType.QUICK_SETTINGS, "quick settings быстрые настройки плитки"),
+            ActionEntry(AppStrings.actionLabel(ActionType.NAV_BACK), AppStrings.str("picker_sub_back"), ActionType.NAV_BACK, "back navigation назад"),
+            ActionEntry(AppStrings.actionLabel(ActionType.NAV_HOME), AppStrings.str("picker_sub_home"), ActionType.NAV_HOME, "home screen домой главный"),
+            ActionEntry(AppStrings.actionLabel(ActionType.NAV_RECENTS), AppStrings.str("picker_sub_recents"), ActionType.NAV_RECENTS, "recent apps недавние задачи"),
+            ActionEntry(AppStrings.actionLabel(ActionType.SPLIT_SCREEN), AppStrings.str("picker_sub_split"), ActionType.SPLIT_SCREEN, "split screen разделенный экран два окна"),
             ActionEntry(AppStrings.actionLabel(ActionType.SHELL_COMMAND), null, ActionType.SHELL_COMMAND, "shell command root shizuku терминал команда")
         )
 

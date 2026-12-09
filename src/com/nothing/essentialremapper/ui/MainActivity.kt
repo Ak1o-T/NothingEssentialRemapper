@@ -50,6 +50,9 @@ class MainActivity : Activity() {
 
     private lateinit var hudSub: TextView
     private lateinit var behaviourSub: TextView
+    private lateinit var perAppSub: TextView
+    private lateinit var buttonTabsRow: LinearLayout
+    private var selectedButtonId: String = ConfigStore.DEFAULT_BUTTON_ID
 
     private val gestureBadgeViews = mutableMapOf<GestureType, TextView>()
     private val gestureIconViews = mutableMapOf<GestureType, ImageView>()
@@ -237,6 +240,22 @@ class MainActivity : Activity() {
 
         // Section: Gesture Group Card (Nothing OS grouped settings card with pill badges)
         root.addView(NothingTheme.sectionHeader(this, AppStrings.str("main_sec_gestures")))
+
+        // Multi-button selector bar (Essential Key + extra calibrated buttons + "+")
+        val buttonTabsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        buttonTabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        buttonTabsScroll.addView(buttonTabsRow)
+        root.addView(buttonTabsScroll)
+
         val gesturesCard = NothingTheme.settingsGroupCard(this)
         GestureType.entries.forEachIndexed { idx, gesture ->
             if (idx > 0) gesturesCard.addView(NothingTheme.divider(this))
@@ -368,6 +387,33 @@ class MainActivity : Activity() {
         behRow.addView(chevronView())
         moreCard.addView(behRow)
 
+        moreCard.addView(NothingTheme.divider(this))
+
+        val perAppRow = groupRow {
+            PerAppSheet.show(this) { refreshStatus() }
+        }
+        val perAppCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        perAppCol.addView(TextView(this).apply {
+            text = AppStrings.str("per_app_title")
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = NothingTheme.ntypeRegular
+        })
+        perAppSub = TextView(this).apply {
+            text = AppStrings.str("per_app_sub", 0)
+            setTextColor(NothingTheme.textSecondaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = NothingTheme.ntypeRegular
+            setPadding(0, dp(2), 0, 0)
+        }
+        perAppCol.addView(perAppSub)
+        perAppRow.addView(perAppCol)
+        perAppRow.addView(chevronView())
+        moreCard.addView(perAppRow)
+
         root.addView(moreCard)
 
         NothingTheme.animateEntrance(root)
@@ -436,10 +482,16 @@ class MainActivity : Activity() {
         hudSub.text = "${AppStrings.str(if (config.hudEnabled) "on" else "off")} • ${AppStrings.str("main_hud_sub")}"
         behaviourSub.text =
             AppStrings.str("main_timing_summary", config.longPressDelayMs, config.multiClickWindowMs, config.scanCode)
+        perAppSub.text = AppStrings.str("per_app_sub", config.getPerAppRules().size)
 
-        val pm = packageManager
+        val profiles = config.getButtonProfiles()
+        if (profiles.none { it.id == selectedButtonId }) {
+            selectedButtonId = ConfigStore.DEFAULT_BUTTON_ID
+        }
+        renderButtonTabs(profiles)
+
         GestureType.entries.forEach { gesture ->
-            val b = config.getBinding(gesture)
+            val b = config.getBinding(selectedButtonId, gesture)
             val iconView = gestureIconViews[gesture]
             iconView?.clearColorFilter()
             iconView?.visibility = View.GONE
@@ -589,9 +641,78 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun renderButtonTabs(profiles: List<com.nothing.essentialremapper.model.ButtonProfile>) {
+        buttonTabsRow.removeAllViews()
+        profiles.forEach { p ->
+            val selected = p.id == selectedButtonId
+            val pill = TextView(this).apply {
+                text = p.name.uppercase()
+                setTextColor(if (selected) NothingTheme.accentInt else NothingTheme.textSecondaryInt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = NothingTheme.ndot
+                letterSpacing = 0.05f
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(18).toFloat()
+                    setColor(if (selected) NothingTheme.selectedCardInt else NothingTheme.surfaceInt)
+                    setStroke(dp(1), if (selected) NothingTheme.accentInt else NothingTheme.dividerInt)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(8) }
+                setOnClickListener {
+                    if (selectedButtonId != p.id) {
+                        selectedButtonId = p.id
+                        refreshStatus()
+                    }
+                }
+                if (p.id != ConfigStore.DEFAULT_BUTTON_ID) {
+                    setOnLongClickListener {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle(p.name)
+                            .setMessage(AppStrings.str("btn_remove_confirm"))
+                            .setPositiveButton(AppStrings.str("ok")) { _, _ ->
+                                config.removeButtonProfile(p.id)
+                                if (selectedButtonId == p.id) selectedButtonId = ConfigStore.DEFAULT_BUTTON_ID
+                                refreshStatus()
+                            }
+                            .setNegativeButton(AppStrings.str("cancel"), null)
+                            .show()
+                        true
+                    }
+                }
+            }
+            buttonTabsRow.addView(pill)
+        }
+        val addPill = TextView(this).apply {
+            text = "+  ${AppStrings.str("btn_add_short")}"
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = NothingTheme.ndot
+            letterSpacing = 0.05f
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(NothingTheme.surfaceInt)
+                setStroke(dp(1), NothingTheme.borderInt)
+            }
+            setOnClickListener {
+                CalibrationSheet.show(this@MainActivity, onKeyCaptured = { kc, sc ->
+                    val created = config.addButtonProfile(kc, sc)
+                    selectedButtonId = created.id
+                    refreshStatus()
+                })
+            }
+        }
+        buttonTabsRow.addView(addPill)
+    }
+
     private fun showGestureActionDialog(gesture: GestureType) {
-        ActionPickerSheet.show(this, gesture, config.getBinding(gesture)) { binding ->
-            config.setBinding(gesture, binding)
+        ActionPickerSheet.show(this, gesture, config.getBinding(selectedButtonId, gesture)) { binding ->
+            config.setBinding(selectedButtonId, gesture, binding)
             refreshStatus()
         }
     }

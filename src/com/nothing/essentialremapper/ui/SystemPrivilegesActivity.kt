@@ -59,6 +59,7 @@ class SystemPrivilegesActivity : Activity() {
         } catch (_: Throwable) {
         }
         setContentView(buildUi())
+        NothingTheme.registerBackHandler(this)
     }
 
     override fun onResume() {
@@ -221,11 +222,6 @@ class SystemPrivilegesActivity : Activity() {
 
         NothingTheme.animateEntrance(root)
         return scroll
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        NothingTheme.finishWithSlide(this)
     }
 
     private fun refreshStatus() {

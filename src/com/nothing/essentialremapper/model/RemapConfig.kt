@@ -2,6 +2,9 @@ package com.nothing.essentialremapper.model
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.KeyEvent
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class GestureType(val key: String, val label: String) {
     SINGLE("single", "Одиночное нажатие"),
@@ -32,7 +35,14 @@ enum class ActionType(val id: String, val label: String) {
     LAUNCH_APP("launch_app", "Запуск приложения (Launch an app)"),
     APP_SHORTCUT("app_shortcut", "Ярлык приложения (App Shortcut)"),
     SPECIFIC_ACTIVITY("specific_activity", "Конкретная Activity (Specific Activity)"),
-    SHELL_COMMAND("shell", "Своя Shell-команда");
+    SHELL_COMMAND("shell", "Своя Shell-команда"),
+    LOCK_SCREEN("lock_screen", "Блокировка экрана"),
+    NOTIFICATIONS("notifications", "Шторка уведомлений"),
+    QUICK_SETTINGS("quick_settings", "Быстрые настройки"),
+    NAV_BACK("nav_back", "Назад"),
+    NAV_HOME("nav_home", "Домой"),
+    NAV_RECENTS("nav_recents", "Недавние приложения"),
+    SPLIT_SCREEN("split_screen", "Разделённый экран");
 
     companion object {
         fun fromId(id: String?): ActionType =
@@ -118,6 +128,19 @@ data class GestureBinding(
     val appPackage: String = "",
     val shellCommand: String = "",
     val extraData: String = ""
+)
+
+data class ButtonProfile(
+    val id: String,
+    val name: String,
+    val keyCode: Int,
+    val scanCode: Int
+)
+
+data class PerAppRule(
+    val pkg: String,
+    val gesture: GestureType,
+    val binding: GestureBinding
 )
 
 class ConfigStore(context: Context) {
@@ -334,5 +357,199 @@ class ConfigStore(context: Context) {
             .putString("cmd_${gesture.key}", binding.shellCommand)
             .putString("extra_${gesture.key}", binding.extraData)
             .apply()
+    }
+
+    fun getBinding(buttonId: String, gesture: GestureType): GestureBinding {
+        if (buttonId == DEFAULT_BUTTON_ID) return getBinding(gesture)
+        val p = "btn_${buttonId}_"
+        val actionId = prefs.getString("${p}action_${gesture.key}", ActionType.NONE.id)
+        val pkg = prefs.getString("${p}pkg_${gesture.key}", "") ?: ""
+        val cmd = prefs.getString("${p}cmd_${gesture.key}", "") ?: ""
+        val extra = prefs.getString("${p}extra_${gesture.key}", "") ?: ""
+        return GestureBinding(ActionType.fromId(actionId), pkg, cmd, extra)
+    }
+
+    fun setBinding(buttonId: String, gesture: GestureType, binding: GestureBinding) {
+        if (buttonId == DEFAULT_BUTTON_ID) {
+            setBinding(gesture, binding)
+            return
+        }
+        val p = "btn_${buttonId}_"
+        prefs.edit()
+            .putString("${p}action_${gesture.key}", binding.action.id)
+            .putString("${p}pkg_${gesture.key}", binding.appPackage)
+            .putString("${p}cmd_${gesture.key}", binding.shellCommand)
+            .putString("${p}extra_${gesture.key}", binding.extraData)
+            .apply()
+    }
+
+    fun getButtonProfiles(): List<ButtonProfile> {
+        val primaryName = formatButtonName(keyCode, scanCode)
+        val result = mutableListOf(ButtonProfile(DEFAULT_BUTTON_ID, primaryName, keyCode, scanCode))
+        val raw = prefs.getString("extra_buttons_json", null) ?: return result
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id")
+                if (id.isBlank() || id == DEFAULT_BUTTON_ID) continue
+                val kc = obj.optInt("kc", -1)
+                val sc = obj.optInt("sc", 0)
+                val name = obj.optString("name").ifBlank { formatButtonName(kc, sc) }
+                result.add(ButtonProfile(id, name, kc, sc))
+            }
+        } catch (_: Throwable) {
+        }
+        return result
+    }
+
+    fun addButtonProfile(keyCode: Int, scanCode: Int): ButtonProfile {
+        val existing = getButtonProfiles().firstOrNull {
+            (scanCode > 0 && it.scanCode == scanCode) || (keyCode > 0 && it.keyCode == keyCode)
+        }
+        if (existing != null) return existing
+        val id = "b${System.currentTimeMillis()}"
+        val name = formatButtonName(keyCode, scanCode)
+        val profile = ButtonProfile(id, name, keyCode, scanCode)
+        val extras = getButtonProfiles().filter { it.id != DEFAULT_BUTTON_ID } + profile
+        saveExtraButtons(extras)
+        return profile
+    }
+
+    fun removeButtonProfile(id: String) {
+        if (id == DEFAULT_BUTTON_ID) return
+        val extras = getButtonProfiles().filter { it.id != DEFAULT_BUTTON_ID && it.id != id }
+        saveExtraButtons(extras)
+        val ed = prefs.edit()
+        val p = "btn_${id}_"
+        GestureType.entries.forEach { g ->
+            ed.remove("${p}action_${g.key}")
+            ed.remove("${p}pkg_${g.key}")
+            ed.remove("${p}cmd_${g.key}")
+            ed.remove("${p}extra_${g.key}")
+        }
+        ed.apply()
+    }
+
+    private fun saveExtraButtons(extras: List<ButtonProfile>) {
+        val arr = JSONArray()
+        extras.forEach { b ->
+            arr.put(JSONObject().apply {
+                put("id", b.id)
+                put("name", b.name)
+                put("kc", b.keyCode)
+                put("sc", b.scanCode)
+            })
+        }
+        prefs.edit().putString("extra_buttons_json", arr.toString()).apply()
+    }
+
+    fun getPerAppRules(): List<PerAppRule> {
+        val raw = prefs.getString("per_app_rules_json", null) ?: return emptyList()
+        val out = mutableListOf<PerAppRule>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val pkg = o.optString("pkg")
+                val gKey = o.optString("g")
+                val gesture = GestureType.entries.firstOrNull { it.key == gKey } ?: continue
+                if (pkg.isBlank()) continue
+                val binding = GestureBinding(
+                    action = ActionType.fromId(o.optString("act")),
+                    appPackage = o.optString("app"),
+                    shellCommand = o.optString("cmd"),
+                    extraData = o.optString("ext")
+                )
+                out.add(PerAppRule(pkg, gesture, binding))
+            }
+        } catch (_: Throwable) {
+        }
+        return out
+    }
+
+    fun savePerAppRule(rule: PerAppRule) {
+        val updated = getPerAppRules()
+            .filterNot { it.pkg == rule.pkg && it.gesture == rule.gesture } + rule
+        savePerAppRulesList(updated)
+    }
+
+    fun removePerAppRule(pkg: String, gesture: GestureType) {
+        val updated = getPerAppRules().filterNot { it.pkg == pkg && it.gesture == gesture }
+        savePerAppRulesList(updated)
+    }
+
+    fun findPerAppRule(pkg: String?, gesture: GestureType): GestureBinding? {
+        if (pkg.isNullOrBlank()) return null
+        return getPerAppRules().firstOrNull { it.pkg == pkg && it.gesture == gesture }?.binding
+    }
+
+    private fun savePerAppRulesList(rules: List<PerAppRule>) {
+        val arr = JSONArray()
+        rules.forEach { r ->
+            arr.put(JSONObject().apply {
+                put("pkg", r.pkg)
+                put("g", r.gesture.key)
+                put("act", r.binding.action.id)
+                put("app", r.binding.appPackage)
+                put("cmd", r.binding.shellCommand)
+                put("ext", r.binding.extraData)
+            })
+        }
+        prefs.edit().putString("per_app_rules_json", arr.toString()).apply()
+    }
+
+    fun exportToJson(): String {
+        val root = JSONObject()
+        root.put("version", 1)
+        val entries = JSONObject()
+        prefs.all.forEach { (k, v) ->
+            val item = JSONObject()
+            when (v) {
+                is Boolean -> { item.put("t", "b"); item.put("v", v) }
+                is Int -> { item.put("t", "i"); item.put("v", v) }
+                is Long -> { item.put("t", "l"); item.put("v", v) }
+                is Float -> { item.put("t", "f"); item.put("v", v.toDouble()) }
+                is String -> { item.put("t", "s"); item.put("v", v) }
+            }
+            if (item.has("t")) entries.put(k, item)
+        }
+        root.put("entries", entries)
+        return root.toString(2)
+    }
+
+    fun importFromJson(raw: String): Boolean {
+        return try {
+            val root = JSONObject(raw)
+            val entries = root.optJSONObject("entries") ?: return false
+            val ed = prefs.edit().clear()
+            val keys = entries.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val item = entries.optJSONObject(k) ?: continue
+                when (item.optString("t")) {
+                    "b" -> ed.putBoolean(k, item.optBoolean("v"))
+                    "i" -> ed.putInt(k, item.optInt("v"))
+                    "l" -> ed.putLong(k, item.optLong("v"))
+                    "f" -> ed.putFloat(k, item.optDouble("v").toFloat())
+                    "s" -> ed.putString(k, item.optString("v"))
+                }
+            }
+            ed.apply()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    companion object {
+        const val DEFAULT_BUTTON_ID = "default"
+
+        fun formatButtonName(keyCode: Int, scanCode: Int): String = when {
+            keyCode > 0 -> KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_")
+                .replace('_', ' ')
+            scanCode == 250 -> "Essential Key"
+            else -> "Key #$scanCode"
+        }
     }
 }

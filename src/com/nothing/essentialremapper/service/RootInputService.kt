@@ -23,7 +23,7 @@ class RootInputService : Service() {
 
     private lateinit var config: ConfigStore
     private lateinit var executor: ActionExecutor
-    private lateinit var detector: EssentialGestureDetector
+    private val detectors = mutableMapOf<String, EssentialGestureDetector>()
     private lateinit var powerManager: PowerManager
     private val wakeLock: PowerManager.WakeLock by lazy {
         powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EssentialRemapper:Key").apply {
@@ -43,9 +43,6 @@ class RootInputService : Service() {
         super.onCreate()
         config = ConfigStore(this)
         executor = ActionExecutor(this)
-        detector = EssentialGestureDetector(config) { gesture ->
-            executor.execute(gesture)
-        }
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         startForegroundNotification()
     }
@@ -74,19 +71,27 @@ class RootInputService : Service() {
                     val value = parts[2].toIntOrNull(16) ?: continue
                     if (type != 1) continue // EV_KEY
 
-                    val targetScan = config.scanCode
-                    if (targetScan <= 0 || code != targetScan) continue
+                    val profile = config.getButtonProfiles().firstOrNull { it.scanCode > 0 && it.scanCode == code }
+                        ?: continue
 
                     // When screen is interactive and AccessibilityService is alive, let Accessibility handle it
                     // so events aren't double-processed. When screen is OFF, RootInputService takes over.
                     val accessibilityActive = EssentialAccessibilityService.instance != null
                     if (powerManager.isInteractive && accessibilityActive) continue
 
+                    val det = synchronized(detectors) {
+                        detectors.getOrPut(profile.id) {
+                            EssentialGestureDetector(config, profile.id) { gesture ->
+                                executor.execute(gesture, profile.id, profile.keyCode)
+                            }
+                        }
+                    }
+
                     if (value == 1) {
                         acquireShortWakeLock()
-                        detector.onKeyDown()
+                        det.onKeyDown()
                     } else if (value == 0) {
-                        detector.onKeyUp()
+                        det.onKeyUp()
                     }
                 }
                 proc.waitFor()
@@ -127,7 +132,10 @@ class RootInputService : Service() {
     override fun onDestroy() {
         running = false
         rootProcess?.destroy()
-        detector.reset()
+        synchronized(detectors) {
+            detectors.values.forEach { it.reset() }
+            detectors.clear()
+        }
         executor.shutdown()
         try {
             if (wakeLock.isHeld) wakeLock.release()

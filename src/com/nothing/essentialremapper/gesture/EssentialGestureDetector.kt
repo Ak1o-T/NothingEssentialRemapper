@@ -13,6 +13,7 @@ import com.nothing.essentialremapper.model.GestureType
  */
 class EssentialGestureDetector(
     private val config: ConfigStore,
+    private val buttonId: String = ConfigStore.DEFAULT_BUTTON_ID,
     private val onGesture: (GestureType) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -65,8 +66,9 @@ class EssentialGestureDetector(
             return
         }
         clickCount++
-        val hasTriple = config.getBinding(GestureType.TRIPLE).action != ActionType.NONE
-        val hasDouble = config.getBinding(GestureType.DOUBLE).action != ActionType.NONE
+        val fgPkg = com.nothing.essentialremapper.service.EssentialAccessibilityService.currentForegroundPackage
+        val hasTriple = (config.findPerAppRule(fgPkg, GestureType.TRIPLE) ?: config.getBinding(buttonId, GestureType.TRIPLE)).action != ActionType.NONE
+        val hasDouble = (config.findPerAppRule(fgPkg, GestureType.DOUBLE) ?: config.getBinding(buttonId, GestureType.DOUBLE)).action != ActionType.NONE
 
         if (clickCount >= 3) {
             clickCount = 0

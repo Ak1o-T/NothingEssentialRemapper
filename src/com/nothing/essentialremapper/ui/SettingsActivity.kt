@@ -47,6 +47,7 @@ class SettingsActivity : Activity() {
         appliedAccent = config.themeAccent
         appliedLangCode = AppStrings.activeLangCode
         setContentView(buildUi())
+        NothingTheme.registerBackHandler(this)
     }
 
     override fun onResume() {
@@ -192,13 +193,54 @@ class SettingsActivity : Activity() {
         sysCard.addView(testCtsRow.container)
         root.addView(sysCard)
 
-        // Section 3: About
+        // Section 3: Backup & Restore (JSON)
+        root.addView(NothingTheme.sectionHeader(this, AppStrings.str("settings_sec_backup")))
+        val backupCard = NothingTheme.settingsGroupCard(this)
+        backupCard.addView(
+            NothingTheme.preferenceRow(
+                this,
+                title = AppStrings.str("settings_export_title"),
+                summary = AppStrings.str("settings_export_sub")
+            ) {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "essential_remapper_backup.json")
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQ_EXPORT_BACKUP)
+            }.container
+        )
+        backupCard.addView(NothingTheme.divider(this))
+        backupCard.addView(
+            NothingTheme.preferenceRow(
+                this,
+                title = AppStrings.str("settings_import_title"),
+                summary = AppStrings.str("settings_import_sub")
+            ) {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQ_IMPORT_BACKUP)
+            }.container
+        )
+        root.addView(backupCard)
+
+        // Section 4: About
         root.addView(NothingTheme.sectionHeader(this, AppStrings.str("settings_sec_about")))
         val aboutCard = NothingTheme.settingsGroupCard(this)
+        val verName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+        } catch (_: Throwable) {
+            "1.1.0"
+        }
         val aboutRow = NothingTheme.preferenceRow(
             this,
             title = AppStrings.str("settings_about_title"),
-            summary = "v1.0.0"
+            summary = "v$verName"
         ) {
             AboutSheet.show(this)
         }
@@ -210,8 +252,52 @@ class SettingsActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        NothingTheme.finishWithSlide(this)
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQ_EXPORT_BACKUP -> {
+                com.nothing.essentialremapper.model.AppExecutors.io.execute {
+                    val ok = try {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(config.exportToJson().toByteArray(Charsets.UTF_8))
+                        }
+                        true
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    runOnUiThread {
+                        toast(AppStrings.str(if (ok) "settings_export_ok" else "settings_export_err"))
+                    }
+                }
+            }
+            REQ_IMPORT_BACKUP -> {
+                com.nothing.essentialremapper.model.AppExecutors.io.execute {
+                    val ok = try {
+                        val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText()
+                        raw != null && config.importFromJson(raw)
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    runOnUiThread {
+                        if (ok) {
+                            toast(AppStrings.str("settings_import_ok"))
+                            AppStrings.sync(this)
+                            NothingTheme.applyTheme(this, forceAmoledRefresh = true)
+                            recreate()
+                        } else {
+                            toast(AppStrings.str("settings_import_err"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val REQ_EXPORT_BACKUP = 5101
+        private const val REQ_IMPORT_BACKUP = 5102
     }
 
     private fun refreshSummary() {

@@ -17,16 +17,13 @@ class EssentialAccessibilityService : AccessibilityService() {
 
     private lateinit var config: ConfigStore
     private lateinit var executor: ActionExecutor
-    private lateinit var detector: EssentialGestureDetector
+    private val detectors = mutableMapOf<String, EssentialGestureDetector>()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         config = ConfigStore(this)
         executor = ActionExecutor(this)
-        detector = EssentialGestureDetector(config) { gesture ->
-            executor.execute(gesture)
-        }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -35,19 +32,20 @@ class EssentialAccessibilityService : AccessibilityService() {
             // Allow calibrating any physical button (Volume, Camera, Side/Essential, Headset, etc.);
             // only ignore Back so the user can still close the calibration sheet.
             if (event.keyCode != KeyEvent.KEYCODE_BACK) {
-                config.keyCode = event.keyCode
-                config.scanCode = event.scanCode
                 calibrationListener = null
                 listener(event.keyCode, event.scanCode)
                 return true
             }
         }
 
-        if (!isEssentialKey(event)) {
-            return super.onKeyEvent(event)
+        val profile = matchButtonProfile(event) ?: return super.onKeyEvent(event)
+        val detector = detectors.getOrPut(profile.id) {
+            EssentialGestureDetector(config, profile.id) { gesture ->
+                executor.execute(gesture, profile.id, profile.keyCode)
+            }
         }
 
-        Log.d("EssentialRemapper", "KeyEvent action=${event.action} key=${event.keyCode} scan=${event.scanCode} repeat=${event.repeatCount}")
+        Log.d("EssentialRemapper", "KeyEvent btn=${profile.id} action=${event.action} key=${event.keyCode} scan=${event.scanCode} repeat=${event.repeatCount}")
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) detector.onKeyDown()
             KeyEvent.ACTION_UP -> detector.onKeyUp()
@@ -55,25 +53,30 @@ class EssentialAccessibilityService : AccessibilityService() {
         return true
     }
 
-    private fun isEssentialKey(event: KeyEvent): Boolean {
-        val savedKeyCode = config.keyCode
-        val savedScanCode = config.scanCode
-        if (savedScanCode > 0 && event.scanCode == savedScanCode) return true
-        if (savedKeyCode > 0 && event.keyCode == savedKeyCode) return true
-        return false
+    private fun matchButtonProfile(event: KeyEvent): com.nothing.essentialremapper.model.ButtonProfile? {
+        return config.getButtonProfiles().firstOrNull { p ->
+            (p.scanCode > 0 && event.scanCode == p.scanCode) ||
+                (p.keyCode > 0 && event.keyCode == p.keyCode)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Not used; key events are handled via onKeyEvent
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val pkg = event.packageName?.toString()
+            if (!pkg.isNullOrBlank() && pkg != packageName && pkg != "com.android.systemui") {
+                currentForegroundPackage = pkg
+            }
+        }
     }
 
     override fun onInterrupt() {
-        detector.reset()
+        detectors.values.forEach { it.reset() }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (instance === this) instance = null
-        detector.reset()
+        detectors.values.forEach { it.reset() }
+        detectors.clear()
         executor.shutdown()
         return super.onUnbind(intent)
     }
@@ -81,6 +84,10 @@ class EssentialAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: EssentialAccessibilityService? = null
+            private set
+
+        @Volatile
+        var currentForegroundPackage: String? = null
             private set
 
         @Volatile

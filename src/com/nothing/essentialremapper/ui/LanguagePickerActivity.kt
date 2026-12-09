@@ -29,6 +29,7 @@ class LanguagePickerActivity : Activity() {
         config = ConfigStore(this)
         AppStrings.sync(this)
         setContentView(buildUi())
+        NothingTheme.registerBackHandler(this)
     }
 
     override fun onResume() {
@@ -108,6 +109,7 @@ class LanguagePickerActivity : Activity() {
                         config.language = lang
                         AppStrings.sync(this@LanguagePickerActivity)
                         recreate()
+                        @Suppress("DEPRECATION")
                         overridePendingTransition(0, 0)
                     }
                 }
@@ -155,11 +157,6 @@ class LanguagePickerActivity : Activity() {
 
         NothingTheme.animateEntrance(root)
         return scroll
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        NothingTheme.finishWithSlide(this)
     }
 
     private fun dp(value: Int): Int = NothingTheme.dp(this, value)
