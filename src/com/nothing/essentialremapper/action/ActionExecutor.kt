@@ -343,6 +343,19 @@ class ActionExecutor(private val context: Context) {
                 EssentialAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
             }
 
+            ActionType.HAPP_VPN -> {
+                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("happ://toggle_without_ui")).apply {
+                    setPackage("su.happ.proxyutility")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(intent)
+                    showHud(AppStrings.str("hud_happ_vpn"), gesture.label, iconRes = R.drawable.ic_act_vpn)
+                } catch (_: Throwable) {
+                    showHud(AppStrings.str("hud_happ_missing"), null, iconRes = R.drawable.ic_act_vpn)
+                }
+            }
+
             ActionType.NONE -> Unit
         }
     }

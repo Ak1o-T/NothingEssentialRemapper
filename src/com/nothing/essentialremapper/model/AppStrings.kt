@@ -359,6 +359,7 @@ object AppStrings {
         "action_nav_home" to "Домой",
         "action_nav_recents" to "Недавние приложения",
         "action_split_screen" to "Разделённый экран",
+        "action_happ_vpn" to "Happ VPN (Вкл / Выкл)",
         "picker_sub_lock" to "Выключить и заблокировать экран",
         "picker_sub_notif" to "Открыть панель уведомлений",
         "picker_sub_qs" to "Открыть быстрые настройки",
@@ -366,6 +367,9 @@ object AppStrings {
         "picker_sub_home" to "Перейти на рабочий стол",
         "picker_sub_recents" to "Открыть список недавних приложений",
         "picker_sub_split" to "Включить разделённый экран",
+        "picker_sub_happ_vpn" to "Переключить Happ VPN в фоне без открытия приложения",
+        "hud_happ_vpn" to "Happ VPN",
+        "hud_happ_missing" to "Happ не установлен",
 
         // Multi-button & Per-App
         "btn_add_short" to "Кнопка",
@@ -688,6 +692,7 @@ object AppStrings {
         "action_nav_home" to "Home",
         "action_nav_recents" to "Recent Apps",
         "action_split_screen" to "Split Screen",
+        "action_happ_vpn" to "Happ VPN (Toggle)",
         "picker_sub_lock" to "Turn off and lock screen",
         "picker_sub_notif" to "Expand notification panel",
         "picker_sub_qs" to "Expand quick settings tiles",
@@ -695,6 +700,9 @@ object AppStrings {
         "picker_sub_home" to "Go to home screen",
         "picker_sub_recents" to "Open recent apps overview",
         "picker_sub_split" to "Toggle split screen mode",
+        "picker_sub_happ_vpn" to "Toggle Happ VPN silently without opening the app",
+        "hud_happ_vpn" to "Happ VPN",
+        "hud_happ_missing" to "Happ is not installed",
 
         "btn_add_short" to "Button",
         "btn_remove_confirm" to "Remove this button and all its gestures?",

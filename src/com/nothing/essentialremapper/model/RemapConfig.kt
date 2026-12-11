@@ -42,7 +42,8 @@ enum class ActionType(val id: String, val label: String) {
     NAV_BACK("nav_back", "Назад"),
     NAV_HOME("nav_home", "Домой"),
     NAV_RECENTS("nav_recents", "Недавние приложения"),
-    SPLIT_SCREEN("split_screen", "Разделённый экран");
+    SPLIT_SCREEN("split_screen", "Разделённый экран"),
+    HAPP_VPN("happ_vpn", "Happ VPN (Вкл / Выкл)");
 
     companion object {
         fun fromId(id: String?): ActionType =

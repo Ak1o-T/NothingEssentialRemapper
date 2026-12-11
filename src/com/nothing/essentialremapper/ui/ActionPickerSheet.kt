@@ -145,6 +145,7 @@ object ActionPickerSheet {
         ActionType.NAV_HOME -> R.drawable.ic_act_home
         ActionType.NAV_RECENTS -> R.drawable.ic_act_recents
         ActionType.SPLIT_SCREEN -> R.drawable.ic_act_split
+        ActionType.HAPP_VPN -> R.drawable.ic_act_vpn
         ActionType.NONE -> R.drawable.ic_act_clear
     }
 
@@ -575,6 +576,7 @@ object ActionPickerSheet {
             ActionEntry(AppStrings.actionLabel(ActionType.NAV_HOME), AppStrings.str("picker_sub_home"), ActionType.NAV_HOME, "home screen домой главный"),
             ActionEntry(AppStrings.actionLabel(ActionType.NAV_RECENTS), AppStrings.str("picker_sub_recents"), ActionType.NAV_RECENTS, "recent apps недавние задачи"),
             ActionEntry(AppStrings.actionLabel(ActionType.SPLIT_SCREEN), AppStrings.str("picker_sub_split"), ActionType.SPLIT_SCREEN, "split screen разделенный экран два окна"),
+            ActionEntry(AppStrings.actionLabel(ActionType.HAPP_VPN), AppStrings.str("picker_sub_happ_vpn"), ActionType.HAPP_VPN, "happ vpn proxy впн переключить toggle"),
             ActionEntry(AppStrings.actionLabel(ActionType.SHELL_COMMAND), null, ActionType.SHELL_COMMAND, "shell command root shizuku терминал команда")
         )
 
