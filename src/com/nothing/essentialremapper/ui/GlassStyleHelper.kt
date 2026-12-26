@@ -154,6 +154,7 @@ object GlassStyleHelper {
 
         // 2. Try Root fallback (NothingLayer is an LSPosed module, so Root is typically available)
         if (PrivilegeManager.hasRoot()) {
+            readViaRootContentCall()?.let { return SyncResult.Success(it) }
             readViaRootPrefsXml()?.let { return SyncResult.Success(it) }
         }
 
@@ -240,16 +241,51 @@ object GlassStyleHelper {
         }
     }
 
-    private fun readViaRootPrefsXml(): SyncedGlassValues? {
-        val paths = listOf(
-            "/data/user/0/$NOTHING_LAYER_PKG/shared_prefs/blur_prefs.xml",
-            "/data/user_de/0/$NOTHING_LAYER_PKG/shared_prefs/blur_prefs.xml"
+    private fun readViaRootContentCall(): SyncedGlassValues? {
+        val res = PrivilegeManager.runRootShell(
+            "content call --uri $NL_PREFS_URI --method $NL_METHOD_GET_PREFS"
         )
-        for (path in paths) {
-            val res = PrivilegeManager.runRootShell("cat $path")
-            if (res.ok && res.output.contains("<map")) {
-                parseSharedPrefsXml(res.output)?.let { return it }
+        if (!res.ok || !res.output.contains("Bundle[{")) return null
+        return parseContentCallBundle(res.output)
+    }
+
+    private fun parseContentCallBundle(output: String): SyncedGlassValues? {
+        return try {
+            val start = output.indexOf("Bundle[{")
+            if (start < 0) return null
+            val end = output.lastIndexOf("}]")
+            if (end <= start + 8) return null
+            val inner = output.substring(start + 8, end)
+            val kv = mutableMapOf<String, String>()
+            val regex = Regex("""([a-zA-Z0-9_]+)=([^,\]]*)""")
+            for (m in regex.findAll(inner)) {
+                kv[m.groupValues[1]] = m.groupValues[2].trim()
             }
+            if (kv.isEmpty()) return null
+
+            val rawTint = kv["glass_tint_mode"] ?: TINT_NOTHING
+            val tint = if (rawTint == TINT_MATERIAL) TINT_MATERIAL else TINT_NOTHING
+            val blur = (kv["glass_overlay_blur"]?.toIntOrNull()
+                ?: kv["glass_hun_blur"]?.toIntOrNull()
+                ?: DEFAULT_BLUR_PCT).coerceIn(0, 100)
+            val opacity = (kv["glass_overlay_opacity"]?.toIntOrNull()
+                ?: kv["glass_hun_opacity"]?.toIntOrNull()
+                ?: DEFAULT_OPACITY_PCT).coerceIn(0, 100)
+            val border = (kv["glass_overlay_border"] ?: kv["glass_hun_border"])
+                ?.equals("true", ignoreCase = true) ?: DEFAULT_BORDER
+            SyncedGlassValues(tint, blur, opacity, border)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun readViaRootPrefsXml(): SyncedGlassValues? {
+        val cmd = "cat /data/misc/*/prefs/$NOTHING_LAYER_PKG/blur_prefs.xml " +
+            "/data/user/0/$NOTHING_LAYER_PKG/shared_prefs/blur_prefs.xml " +
+            "/data/user_de/0/$NOTHING_LAYER_PKG/shared_prefs/blur_prefs.xml 2>/dev/null"
+        val res = PrivilegeManager.runRootShell(cmd)
+        if (res.output.contains("<map")) {
+            parseSharedPrefsXml(res.output)?.let { return it }
         }
         return null
     }
