@@ -224,7 +224,7 @@ object AppStrings {
         "settings_cts_ok" to "CtS запущен (%s)",
         "settings_cts_err" to "Ошибка CtS: %s",
         "settings_about_title" to "О приложении",
-        "settings_about_msg" to "Версия: 1.1.0\nПакет: %s\nУстройство: %s (Android %s)\nСтек: Kotlin + Pure Android SDK / Views\nРежимы: Root (KernelSU/Magisk), Shizuku, ADB",
+        "settings_about_msg" to "Версия: 1.1.1\nПакет: %s\nУстройство: %s (Android %s)\nСтек: Kotlin + Pure Android SDK / Views\nРежимы: Root (KernelSU/Magisk), Shizuku, ADB",
 
         // DiagnosticsSheet
         "diag_title" to "ДИАГНОСТИКА",
@@ -586,7 +586,7 @@ object AppStrings {
         "settings_cts_ok" to "CtS started (%s)",
         "settings_cts_err" to "CtS error: %s",
         "settings_about_title" to "About app",
-        "settings_about_msg" to "Version: 1.1.0\nPackage: %s\nDevice: %s (Android %s)\nStack: Kotlin + Pure Android SDK / Views\nModes: Root (KernelSU/Magisk), Shizuku, ADB",
+        "settings_about_msg" to "Version: 1.1.1\nPackage: %s\nDevice: %s (Android %s)\nStack: Kotlin + Pure Android SDK / Views\nModes: Root (KernelSU/Magisk), Shizuku, ADB",
 
         "diag_title" to "DIAGNOSTICS",
         "diag_acc" to "Accessibility Service",

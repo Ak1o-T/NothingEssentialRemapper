@@ -233,9 +233,9 @@ class SettingsActivity : Activity() {
         root.addView(NothingTheme.sectionHeader(this, AppStrings.str("settings_sec_about")))
         val aboutCard = NothingTheme.settingsGroupCard(this)
         val verName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.1"
         } catch (_: Throwable) {
-            "1.1.0"
+            "1.1.1"
         }
         val aboutRow = NothingTheme.preferenceRow(
             this,
