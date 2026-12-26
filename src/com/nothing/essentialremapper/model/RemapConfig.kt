@@ -197,6 +197,26 @@ class ConfigStore(context: Context) {
         get() = prefs.getBoolean("hud_blur_enabled", false)
         set(value) = prefs.edit().putBoolean("hud_blur_enabled", value).apply()
 
+    var glassTintMode: String
+        get() = prefs.getString("glass_tint_mode", "nothing") ?: "nothing"
+        set(value) = prefs.edit().putString("glass_tint_mode", value).apply()
+
+    var glassBlurPct: Int
+        get() = prefs.getInt("glass_blur_pct", 58).coerceIn(0, 100)
+        set(value) = prefs.edit().putInt("glass_blur_pct", value.coerceIn(0, 100)).apply()
+
+    var glassOpacityPct: Int
+        get() = prefs.getInt("glass_opacity_pct", 63).coerceIn(0, 100)
+        set(value) = prefs.edit().putInt("glass_opacity_pct", value.coerceIn(0, 100)).apply()
+
+    var glassBorderEnabled: Boolean
+        get() = prefs.getBoolean("glass_border_enabled", false)
+        set(value) = prefs.edit().putBoolean("glass_border_enabled", value).apply()
+
+    var glassSyncNothingLayer: Boolean
+        get() = prefs.getBoolean("glass_sync_nothing_layer", false)
+        set(value) = prefs.edit().putBoolean("glass_sync_nothing_layer", value).apply()
+
     var pillPosYDp: Int
         get() = prefs.getInt("pill_pos_y_dp", 42).coerceIn(8, 120)
         set(value) = prefs.edit().putInt("pill_pos_y_dp", value.coerceIn(8, 120)).apply()

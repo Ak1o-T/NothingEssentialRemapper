@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-BUILD_ENV="/home/ak1o/Projects/Android/NothingBlurIcons/build_env"
+BUILD_ENV="/home/ak1o/Projects/Android/NothingLayer/build_env"
 ANDROID_JAR="$BUILD_ENV/android.jar"
 R8_JAR="$BUILD_ENV/r8.jar"
 SIGNER_JAR="$BUILD_ENV/uber-apk-signer.jar"

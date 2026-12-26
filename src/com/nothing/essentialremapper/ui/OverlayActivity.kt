@@ -27,6 +27,7 @@ import android.widget.Toast
 import android.graphics.drawable.GradientDrawable
 import com.nothing.essentialremapper.R
 import com.nothing.essentialremapper.model.ActionType
+import com.nothing.essentialremapper.model.AppExecutors
 import com.nothing.essentialremapper.model.AppStrings
 import com.nothing.essentialremapper.model.ConfigStore
 import com.nothing.essentialremapper.model.HudStyle
@@ -38,6 +39,7 @@ class OverlayActivity : Activity() {
 
     private lateinit var config: ConfigStore
     private lateinit var permRow: NothingTheme.PreferenceRowRefs
+    private lateinit var glassRow: NothingTheme.PreferenceRowRefs
     private val styleCards = mutableMapOf<HudStyle, LinearLayout>()
     private var refreshEdgePreview: (() -> Unit)? = null
     private var refreshPillPreview: (() -> Unit)? = null
@@ -58,6 +60,15 @@ class OverlayActivity : Activity() {
         super.onResume()
         if (NothingTheme.syncThemeOnResume(this)) return
         refreshPermStatus()
+        refreshGlassSummary()
+        GlassStyleHelper.autoRefreshIfSyncedAsync(this) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    refreshGlassSummary()
+                    refreshAllGlassMockups()
+                }
+            }
+        }
     }
 
     private fun buildUi(): View {
@@ -143,6 +154,16 @@ class OverlayActivity : Activity() {
             )
         }
         mainCard.addView(permRow.container)
+        mainCard.addView(NothingTheme.divider(this))
+
+        glassRow = NothingTheme.preferenceRow(
+            this,
+            title = AppStrings.str("overlay_glass_title"),
+            summary = buildGlassSummary()
+        ) {
+            showGlassSettingsSheet()
+        }
+        mainCard.addView(glassRow.container)
         mainCard.addView(NothingTheme.divider(this))
 
         val testRow = NothingTheme.preferenceRow(
@@ -315,8 +336,11 @@ class OverlayActivity : Activity() {
                         }
                         "transparent" -> setColor(Color.TRANSPARENT)
                         else -> if (config.edgeBlurEnabled) {
-                            setColor(if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt())
-                            setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                            val base = if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt()
+                            setColor(GlassStyleHelper.adjustTintColor(this@OverlayActivity, base, isSysDark, config.glassTintMode, config.glassOpacityPct))
+                            if (config.glassBorderEnabled) {
+                                setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                            }
                         } else {
                             setColor(if (isSysDark) Color.parseColor("#EB161618") else Color.parseColor("#F0F4F4F6"))
                             setStroke(dp(1), if (isSysDark) 0x26FFFFFF else 0x1F000000)
@@ -518,8 +542,11 @@ class OverlayActivity : Activity() {
                                 }
                                 "transparent" -> setColor(Color.TRANSPARENT)
                                 else -> if (useBlur) {
-                                    setColor(if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt())
-                                    setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                                    val base = if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt()
+                                    setColor(GlassStyleHelper.adjustTintColor(this@OverlayActivity, base, isSysDark, config.glassTintMode, config.glassOpacityPct))
+                                    if (config.glassBorderEnabled) {
+                                        setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                                    }
                                 } else {
                                     setColor(bgColor)
                                     setStroke(dp(1), strokeColor)
@@ -661,8 +688,11 @@ class OverlayActivity : Activity() {
                     }
                     "transparent" -> setColor(Color.TRANSPARENT)
                     else -> if (useBlur) {
-                        setColor(if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt())
-                        setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                        val base = if (isSysDark) 0x7A18181C else 0x88FFFFFF.toInt()
+                        setColor(GlassStyleHelper.adjustTintColor(this@OverlayActivity, base, isSysDark, config.glassTintMode, config.glassOpacityPct))
+                        if (config.glassBorderEnabled) {
+                            setStroke(dp(1), if (isSysDark) 0x55FFFFFF else 0x99FFFFFF.toInt())
+                        }
                     } else {
                         setColor(Color.parseColor(if (isSysDark) "#EE1C1B1B" else "#F2F3F4F1"))
                         setStroke(dp(1), if (isSysDark) 0x2EFFFFFF else 0x1F000000)
@@ -1990,6 +2020,635 @@ class OverlayActivity : Activity() {
             sheet.visibility = View.VISIBLE
             scrim.animate().alpha(1f).setDuration(250L).setInterpolator(PathInterpolator(0f, 0f, 0.2f, 1f)).start()
             sheet.animate().translationY(0f).withLayer().setDuration(250L).setInterpolator(PathInterpolator(0f, 0f, 0.2f, 1f)).start()
+        }
+    }
+
+    private fun buildGlassSummary(): String {
+        val tintLabel = if (config.glassTintMode == GlassStyleHelper.TINT_MATERIAL) {
+            AppStrings.str("glass_tint_material")
+        } else {
+            AppStrings.str("glass_tint_nothing")
+        }
+        val base = "$tintLabel • ${config.glassBlurPct}% / ${config.glassOpacityPct}%"
+        return if (config.glassSyncNothingLayer) "$base • NothingLayer" else base
+    }
+
+    private fun refreshGlassSummary() {
+        if (::glassRow.isInitialized) {
+            glassRow.summaryView.text = buildGlassSummary()
+        }
+    }
+
+    private fun refreshAllGlassMockups() {
+        refreshPillPreview?.invoke()
+        refreshEdgePreview?.invoke()
+        refreshChipPreview?.invoke()
+    }
+
+    private fun showGlassSettingsSheet() {
+        val liveOverlay = HudOverlay(this)
+        val dlg = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val rootContainer = FrameLayout(this)
+        val scrim = View(this).apply {
+            setBackgroundColor(Color.parseColor("#99000000"))
+            alpha = 0f
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        rootContainer.addView(scrim)
+
+        val maxSheetH = (resources.displayMetrics.heightPixels * 0.80f).toInt()
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(22))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    0f, 0f, 0f, 0f
+                )
+                setColor(NothingTheme.bgInt)
+            }
+            isClickable = true
+            isFocusable = true
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        }
+        rootContainer.addView(sheet)
+
+        rootContainer.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            sheet.setPadding(dp(18), dp(16), dp(18), dp(22) + bars.bottom)
+            insets
+        }
+
+        var isDismissing = false
+        fun dismissAnimated() {
+            if (isDismissing) return
+            isDismissing = true
+            liveOverlay.dismissPreview()
+            val h = if (sheet.height > 0) sheet.height.toFloat() else dp(560).toFloat()
+            scrim.animate()
+                .alpha(0f)
+                .setDuration(200L)
+                .setInterpolator(PathInterpolator(0.4f, 0f, 1f, 1f))
+                .start()
+            sheet.animate()
+                .translationY(h)
+                .withLayer()
+                .setDuration(200L)
+                .setInterpolator(PathInterpolator(0.4f, 0f, 1f, 1f))
+                .withEndAction { dlg.dismiss() }
+                .start()
+        }
+
+        scrim.setOnClickListener { dismissAnimated() }
+        dlg.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                dismissAnimated()
+                true
+            } else {
+                false
+            }
+        }
+
+        val dragZone = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = true
+        }
+        dragZone.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(5)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(2)
+                bottomMargin = dp(14)
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(3).toFloat()
+                setColor(Color.parseColor("#52525A"))
+            }
+        })
+        dragZone.addView(TextView(this).apply {
+            text = AppStrings.str("glass_sheet_title")
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            typeface = NothingTheme.ndot
+            letterSpacing = 0.04f
+            setPadding(dp(4), 0, dp(4), dp(12))
+        })
+        sheet.addView(dragZone)
+
+        var dragStartY = 0f
+        var startTranslationY = 0f
+        var velocityTracker: VelocityTracker? = null
+        dragZone.setOnTouchListener { _, ev ->
+            if (isDismissing) return@setOnTouchListener true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    sheet.animate().cancel()
+                    scrim.animate().cancel()
+                    dragStartY = ev.rawY
+                    startTranslationY = sheet.translationY
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    velocityTracker?.addMovement(ev)
+                    val nextY = (startTranslationY + (ev.rawY - dragStartY)).coerceAtLeast(0f)
+                    sheet.translationY = nextY
+                    val h = sheet.height.coerceAtLeast(1).toFloat()
+                    scrim.alpha = (1f - (nextY / h)).coerceIn(0f, 1f)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    velocityTracker?.addMovement(ev)
+                    velocityTracker?.computeCurrentVelocity(1000)
+                    val vy = velocityTracker?.yVelocity ?: 0f
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+
+                    val h = sheet.height.coerceAtLeast(dp(360)).toFloat()
+                    if (sheet.translationY > h * 0.25f || vy > 1100f) {
+                        dismissAnimated()
+                    } else {
+                        scrim.animate().alpha(1f).setDuration(200L).start()
+                        sheet.animate()
+                            .translationY(0f)
+                            .withLayer()
+                            .setDuration(220L)
+                            .setInterpolator(PathInterpolator(0f, 0f, 0.2f, 1f))
+                            .start()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val uiRefreshers = mutableListOf<() -> Unit>()
+        fun triggerGlassPreview() {
+            refreshGlassSummary()
+            refreshAllGlassMockups()
+            if (Settings.canDrawOverlays(this@OverlayActivity)) {
+                liveOverlay.showOrUpdateGlassPreview(
+                    AppStrings.actionLabel(ActionType.FLASHLIGHT),
+                    R.drawable.ic_act_flashlight
+                )
+            }
+        }
+
+        fun styleChipButton(tv: TextView, active: Boolean) {
+            tv.gravity = Gravity.CENTER
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            tv.typeface = if (active) NothingTheme.ndot else NothingTheme.ntypeHeadline
+            tv.setTextColor(if (active) NothingTheme.accentInt else NothingTheme.textPrimaryInt)
+            val bg = if (active) NothingTheme.selectedCardInt else NothingTheme.surfaceAltInt
+            val stroke = if (active) NothingTheme.accentInt else NothingTheme.borderInt
+            tv.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(bg)
+                setStroke(dp(1), stroke)
+            }
+            tv.clipToOutline = true
+        }
+
+        // Card 1: Glass Tint Mode (Nothing / Material You)
+        val tintCard = NothingTheme.settingsGroupCard(this).apply {
+            setPadding(dp(18), dp(14), dp(18), dp(16))
+        }
+        tintCard.addView(TextView(this).apply {
+            text = AppStrings.str("glass_tint_title")
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = NothingTheme.ntypeHeadline
+            setPadding(0, 0, 0, dp(10))
+        })
+        val tintRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val btnTintNothing = TextView(this).apply {
+            text = AppStrings.str("glass_tint_nothing")
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) }
+        }
+        val btnTintMaterial = TextView(this).apply {
+            text = AppStrings.str("glass_tint_material")
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+        }
+        val refreshTint = {
+            val isMat = config.glassTintMode == GlassStyleHelper.TINT_MATERIAL
+            styleChipButton(btnTintNothing, !isMat)
+            styleChipButton(btnTintMaterial, isMat)
+        }
+        btnTintNothing.setOnClickListener {
+            config.glassTintMode = GlassStyleHelper.TINT_NOTHING
+            config.glassSyncNothingLayer = false
+            uiRefreshers.forEach { it() }
+            triggerGlassPreview()
+        }
+        btnTintMaterial.setOnClickListener {
+            config.glassTintMode = GlassStyleHelper.TINT_MATERIAL
+            config.glassSyncNothingLayer = false
+            uiRefreshers.forEach { it() }
+            triggerGlassPreview()
+        }
+        tintRow.addView(btnTintNothing)
+        tintRow.addView(btnTintMaterial)
+        tintCard.addView(tintRow)
+        uiRefreshers.add(refreshTint)
+        body.addView(tintCard)
+
+        // Card 2: Presets (Clear, Balanced, Frosted, Ultra + Sync with NothingLayer)
+        val presetsCard = NothingTheme.settingsGroupCard(this).apply {
+            setPadding(dp(18), dp(14), dp(18), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        presetsCard.addView(TextView(this).apply {
+            text = AppStrings.str("glass_presets_title")
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = NothingTheme.ntypeHeadline
+            setPadding(0, 0, 0, dp(10))
+        })
+
+        val presetScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val presetChips = mutableListOf<Pair<GlassStyleHelper.GlassPreset, TextView>>()
+        GlassStyleHelper.BUILT_IN_PRESETS.forEachIndexed { idx, preset ->
+            val chip = TextView(this).apply {
+                text = "${AppStrings.str(preset.nameKey)}  ${preset.blurPct}/${preset.opacityPct}"
+                setPadding(dp(14), 0, dp(14), 0)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(36)
+                ).apply {
+                    if (idx > 0) marginStart = dp(8)
+                }
+                setOnClickListener {
+                    config.glassBlurPct = preset.blurPct
+                    config.glassOpacityPct = preset.opacityPct
+                    config.glassSyncNothingLayer = false
+                    uiRefreshers.forEach { it() }
+                    triggerGlassPreview()
+                }
+            }
+            presetRow.addView(chip)
+            presetChips.add(preset to chip)
+        }
+        presetScroll.addView(presetRow)
+        presetsCard.addView(presetScroll)
+
+        // Dedicated preset button: Sync with NothingLayer
+        val syncBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        val syncDot = View(this).apply {
+            val s = dp(8)
+            layoutParams = LinearLayout.LayoutParams(s, s).apply { marginEnd = dp(8) }
+        }
+        val syncText = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = NothingTheme.ntypeHeadline
+        }
+        syncBtn.addView(syncDot)
+        syncBtn.addView(syncText)
+        presetsCard.addView(syncBtn)
+
+        val refreshPresets = {
+            val isSynced = config.glassSyncNothingLayer
+            presetChips.forEach { (preset, chip) ->
+                val active = !isSynced &&
+                    config.glassBlurPct == preset.blurPct &&
+                    config.glassOpacityPct == preset.opacityPct
+                styleChipButton(chip, active)
+            }
+            syncDot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isSynced) Color.parseColor(NothingTheme.ACCENT_GREEN) else NothingTheme.accentInt)
+            }
+            syncText.text = AppStrings.str(if (isSynced) "glass_sync_nl_active" else "glass_sync_nl")
+            syncText.setTextColor(if (isSynced) NothingTheme.accentInt else NothingTheme.textPrimaryInt)
+            syncBtn.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(if (isSynced) NothingTheme.selectedCardInt else NothingTheme.surfaceAltInt)
+                setStroke(dp(1), if (isSynced) NothingTheme.accentInt else NothingTheme.borderInt)
+            }
+            syncBtn.clipToOutline = true
+        }
+        syncBtn.setOnClickListener {
+            syncBtn.isEnabled = false
+            AppExecutors.io.execute {
+                val result = GlassStyleHelper.syncFromNothingLayer(applicationContext)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    syncBtn.isEnabled = true
+                    when (result) {
+                        is GlassStyleHelper.SyncResult.Success -> {
+                            uiRefreshers.forEach { it() }
+                            triggerGlassPreview()
+                            Toast.makeText(
+                                this@OverlayActivity,
+                                AppStrings.str("glass_sync_nl_ok", result.values.blurPct, result.values.opacityPct),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        GlassStyleHelper.SyncResult.NotInstalled -> {
+                            Toast.makeText(
+                                this@OverlayActivity,
+                                AppStrings.str("glass_sync_nl_not_installed"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        GlassStyleHelper.SyncResult.AccessDenied -> {
+                            Toast.makeText(
+                                this@OverlayActivity,
+                                AppStrings.str("glass_sync_nl_err"),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
+        uiRefreshers.add(refreshPresets)
+        body.addView(presetsCard)
+
+        // Card 3: Blur %, Opacity %, Glass Border
+        val paramsCard = NothingTheme.settingsGroupCard(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+
+        fun addGlassSlider(
+            title: String,
+            getVal: () -> Int,
+            setVal: (Int) -> Unit
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+            }
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(TextView(this).apply {
+                text = title
+                setTextColor(NothingTheme.textPrimaryInt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = NothingTheme.ntypeRegular
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            val valTv = TextView(this).apply {
+                text = "${getVal()}%"
+                setTextColor(NothingTheme.accentInt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                typeface = NothingTheme.ndot
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = NothingTheme.rippleBg(this@OverlayActivity, NothingTheme.surfaceAltInt, 10)
+                clipToOutline = true
+                isClickable = true
+                isFocusable = true
+            }
+            header.addView(valTv)
+            row.addView(header)
+
+            var programmatic = false
+            val seek = android.widget.SeekBar(this).apply {
+                max = 100
+                progress = getVal().coerceIn(0, 100)
+                setPadding(0, dp(10), 0, dp(2))
+                NothingTheme.styleSeekBar(this)
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                        valTv.text = "$p%"
+                        if (!programmatic && fromUser) {
+                            setVal(p)
+                            config.glassSyncNothingLayer = false
+                            refreshPresets()
+                            triggerGlassPreview()
+                        }
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+                })
+            }
+            valTv.setOnClickListener {
+                showNumberInputDialog(title, 0, 100, "%", getVal()) { v ->
+                    setVal(v)
+                    config.glassSyncNothingLayer = false
+                    uiRefreshers.forEach { it() }
+                    triggerGlassPreview()
+                }
+            }
+            uiRefreshers.add {
+                val cur = getVal().coerceIn(0, 100)
+                programmatic = true
+                seek.progress = cur
+                valTv.text = "$cur%"
+                programmatic = false
+            }
+            row.addView(seek)
+            paramsCard.addView(row)
+        }
+
+        addGlassSlider(
+            AppStrings.str("glass_blur_lbl"),
+            getVal = { config.glassBlurPct },
+            setVal = { config.glassBlurPct = it }
+        )
+        paramsCard.addView(NothingTheme.divider(this))
+        addGlassSlider(
+            AppStrings.str("glass_opacity_lbl"),
+            getVal = { config.glassOpacityPct },
+            setVal = { config.glassOpacityPct = it }
+        )
+        paramsCard.addView(NothingTheme.divider(this))
+
+        // Border switch row with programmatic sync support
+        var syncingBorder = false
+        val borderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = NothingTheme.rippleBg(this@OverlayActivity, NothingTheme.surfaceInt)
+            isClickable = true
+            isFocusable = true
+        }
+        val borderTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(12)
+            }
+        }
+        borderTextCol.addView(TextView(this).apply {
+            text = AppStrings.str("glass_border_lbl")
+            setTextColor(NothingTheme.textPrimaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = NothingTheme.ntypeRegular
+        })
+        borderTextCol.addView(TextView(this).apply {
+            text = AppStrings.str("glass_border_sub")
+            setTextColor(NothingTheme.textSecondaryInt)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = NothingTheme.ntypeRegular
+            setPadding(0, dp(2), 0, 0)
+        })
+        borderRow.addView(borderTextCol)
+        val borderSwitch = NothingTheme.nothingSwitch(this, config.glassBorderEnabled)
+        borderSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingBorder) return@setOnCheckedChangeListener
+            config.glassBorderEnabled = checked
+            config.glassSyncNothingLayer = false
+            refreshPresets()
+            triggerGlassPreview()
+        }
+        borderRow.setOnClickListener { borderSwitch.toggle() }
+        borderRow.addView(borderSwitch)
+        paramsCard.addView(borderRow)
+        uiRefreshers.add {
+            syncingBorder = true
+            borderSwitch.isChecked = config.glassBorderEnabled
+            syncingBorder = false
+        }
+
+        body.addView(paramsCard)
+        uiRefreshers.forEach { it() }
+
+        scroll.addView(body)
+        scroll.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            maxSheetH - dp(156)
+        )
+        sheet.addView(scroll)
+
+        // Bottom actions: Reset + Preview
+        val footerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        val resetBtn = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = NothingTheme.rippleBg(this@OverlayActivity, NothingTheme.surfaceInt, 18)
+            clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                config.glassTintMode = GlassStyleHelper.TINT_NOTHING
+                config.glassBlurPct = GlassStyleHelper.DEFAULT_BLUR_PCT
+                config.glassOpacityPct = GlassStyleHelper.DEFAULT_OPACITY_PCT
+                config.glassBorderEnabled = GlassStyleHelper.DEFAULT_BORDER
+                config.glassSyncNothingLayer = false
+                uiRefreshers.forEach { it() }
+                triggerGlassPreview()
+                Toast.makeText(this@OverlayActivity, AppStrings.str("glass_reset_ok"), Toast.LENGTH_SHORT).show()
+            }
+            addView(TextView(this@OverlayActivity).apply {
+                text = AppStrings.str("glass_reset_btn")
+                setTextColor(NothingTheme.textSecondaryInt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                typeface = NothingTheme.ndot
+                letterSpacing = 0.06f
+            })
+        }
+        val testBtn = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = NothingTheme.rippleBg(this@OverlayActivity, NothingTheme.surfaceInt, 18)
+            clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f)
+            setOnClickListener {
+                if (Settings.canDrawOverlays(this@OverlayActivity)) {
+                    liveOverlay.showOrUpdateGlassPreview(
+                        AppStrings.actionLabel(ActionType.FLASHLIGHT),
+                        R.drawable.ic_act_flashlight
+                    )
+                } else {
+                    Toast.makeText(this@OverlayActivity, AppStrings.str("overlay_need_perm"), Toast.LENGTH_SHORT).show()
+                }
+            }
+            addView(TextView(this@OverlayActivity).apply {
+                text = AppStrings.str("overlay_test_title").uppercase()
+                setTextColor(NothingTheme.accentInt)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                typeface = NothingTheme.ndot
+                letterSpacing = 0.06f
+            })
+        }
+        footerRow.addView(resetBtn)
+        footerRow.addView(testBtn)
+        sheet.addView(footerRow)
+
+        sheet.visibility = View.INVISIBLE
+        dlg.setContentView(rootContainer)
+        NothingTheme.applySheetDialogWindow(dlg.window)
+        dlg.show()
+        sheet.post {
+            val h = if (sheet.height > 0) sheet.height.toFloat() else dp(560).toFloat()
+            sheet.translationY = h
+            sheet.visibility = View.VISIBLE
+            scrim.animate()
+                .alpha(1f)
+                .setDuration(250L)
+                .setInterpolator(PathInterpolator(0f, 0f, 0.2f, 1f))
+                .start()
+            sheet.animate()
+                .translationY(0f)
+                .withLayer()
+                .setDuration(250L)
+                .setInterpolator(PathInterpolator(0f, 0f, 0.2f, 1f))
+                .start()
         }
     }
 

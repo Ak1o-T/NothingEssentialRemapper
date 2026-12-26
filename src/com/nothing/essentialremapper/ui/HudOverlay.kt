@@ -57,7 +57,7 @@ class HudOverlay(private val context: Context) {
     private var currentEdgeRight: Boolean = true
     private val hideRunnable = Runnable { dismiss() }
 
-    fun showOrUpdateEdgePreview(iconRes: Int) {
+    fun showOrUpdateEdgePreview(iconRes: Int, forceBlur: Boolean = false) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
             NothingTheme.initFonts(context)
@@ -81,22 +81,23 @@ class HudOverlay(private val context: Context) {
                     edgeBar = currentEdgeBar,
                     iconView = currentEdgeIcon,
                     params = params,
-                    isDark = isDark
+                    isDark = isDark,
+                    forceBlur = forceBlur
                 )
                 try {
                     windowManager.updateViewLayout(root, params)
                 } catch (_: Throwable) {
                 }
-                handler.postDelayed(hideRunnable, maxOf(cfg.edgeDurationMs, 1400L))
+                handler.postDelayed(hideRunnable, maxOf(cfg.edgeDurationMs, 1600L))
             } else {
                 dismissImmediate()
                 currentStyle = HudStyle.EDGE_CARD
-                showEdgeCard(cfg, iconRes, null, isDark, minHoldMs = 1400L)
+                showEdgeCard(cfg, iconRes, null, isDark, minHoldMs = 1600L, forceBlur = forceBlur)
             }
         }
     }
 
-    fun showOrUpdatePillPreview(title: String, iconRes: Int) {
+    fun showOrUpdatePillPreview(title: String, iconRes: Int, forceBlur: Boolean = false) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
             NothingTheme.initFonts(context)
@@ -110,17 +111,53 @@ class HudOverlay(private val context: Context) {
                 pill.animate().cancel()
                 pill.alpha = 1f
                 pill.translationY = 0f
-                applyPillProps(cfg, pill, currentEdgeIcon, currentPillTitle, params, isDark)
+                applyPillProps(cfg, pill, currentEdgeIcon, currentPillTitle, params, isDark, forceBlur = forceBlur)
                 try {
                     windowManager.updateViewLayout(root, params)
                 } catch (_: Throwable) {
                 }
-                handler.postDelayed(hideRunnable, maxOf(cfg.hudDurationMs, 1400L))
+                handler.postDelayed(hideRunnable, maxOf(cfg.hudDurationMs, 1600L))
             } else {
                 dismissImmediate()
                 currentStyle = HudStyle.PILL
-                showPillInternal(cfg, title, iconRes, null, isDark, minHoldMs = 1400L)
+                showPillInternal(cfg, title, iconRes, null, isDark, minHoldMs = 1600L, forceBlur = forceBlur)
             }
+        }
+    }
+
+    fun showOrUpdateGlassPreview(title: String, iconRes: Int) {
+        if (!Settings.canDrawOverlays(context)) return
+        val cfg = ConfigStore(context)
+        when (cfg.hudStyle) {
+            HudStyle.EDGE_CARD -> showOrUpdateEdgePreview(iconRes, forceBlur = true)
+            HudStyle.CORNER_CHIP -> handler.post {
+                NothingTheme.initFonts(context)
+                val c = ConfigStore(context)
+                val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                val chip = currentPill as? FrameLayout
+                val root = currentRoot as? FrameLayout
+                if (currentStyle == HudStyle.CORNER_CHIP && root != null && root.isAttachedToWindow && chip != null) {
+                    handler.removeCallbacks(hideRunnable)
+                    root.animate().cancel()
+                    chip.animate().cancel()
+                    root.alpha = 1f
+                    chip.scaleX = 1f
+                    chip.scaleY = 1f
+                    val density = context.resources.displayMetrics.density
+                    val blurPx = Math.round(GlassStyleHelper.pctToDp(c.glassBlurPct) * density)
+                    val existing = chip.background as? FrostedPillDrawable
+                    if (existing != null) {
+                        existing.updateGlassStyle(blurPx, c.glassTintMode, c.glassOpacityPct, c.glassBorderEnabled)
+                        chip.invalidate()
+                    }
+                    handler.postDelayed(hideRunnable, maxOf(c.cornerChipDurationMs, 1600L))
+                } else {
+                    dismissImmediate()
+                    currentStyle = HudStyle.CORNER_CHIP
+                    showCornerChip(c, iconRes, null, isDark, minHoldMs = 1600L, forceBlur = true)
+                }
+            }
+            else -> showOrUpdatePillPreview(title, iconRes, forceBlur = true)
         }
     }
 
@@ -130,6 +167,7 @@ class HudOverlay(private val context: Context) {
 
     fun show(title: String, iconRes: Int = 0, iconDrawable: Drawable? = null) {
         if (!Settings.canDrawOverlays(context)) return
+        GlassStyleHelper.autoRefreshIfSyncedAsync(context)
         handler.post {
             dismissImmediate()
 
@@ -165,12 +203,13 @@ class HudOverlay(private val context: Context) {
         iconView: ImageView?,
         titleView: TextView?,
         params: WindowManager.LayoutParams,
-        isDark: Boolean
+        isDark: Boolean,
+        forceBlur: Boolean = false
     ) {
         val density = context.resources.displayMetrics.density
         val cornerPx = cfg.pillCornerDp * density
-        val blurPx = Math.round(54f * density)
-        val useBlur = cfg.hudBlurEnabled && cfg.pillCardStyle == "filled"
+        val blurPx = Math.round(GlassStyleHelper.pctToDp(cfg.glassBlurPct) * density)
+        val useBlur = forceBlur || (cfg.hudBlurEnabled && cfg.pillCardStyle == "filled")
         currentUseBlur = useBlur
         val accentColor = resolveAccentColor(cfg.pillAccentMode, isDark)
 
@@ -181,8 +220,18 @@ class HudOverlay(private val context: Context) {
             val existing = pill.background as? FrostedPillDrawable
             if (existing != null) {
                 existing.updateCornerRadius(cornerPx)
+                existing.updateGlassStyle(blurPx, cfg.glassTintMode, cfg.glassOpacityPct, cfg.glassBorderEnabled)
+                pill.invalidate()
             } else {
-                pill.background = FrostedPillDrawable(isDark, density, cornerPx)
+                pill.background = FrostedPillDrawable(
+                    context = context,
+                    isDark = isDark,
+                    density = density,
+                    cornerRadius = cornerPx,
+                    tintMode = cfg.glassTintMode,
+                    opacityPct = cfg.glassOpacityPct,
+                    borderEnabled = cfg.glassBorderEnabled
+                )
                 attachDynamicBlur(pill, params, blurPx, cornerPx)
             }
         } else {
@@ -232,7 +281,8 @@ class HudOverlay(private val context: Context) {
         iconRes: Int,
         iconDrawable: Drawable?,
         isDark: Boolean,
-        minHoldMs: Long = 0L
+        minHoldMs: Long = 0L,
+        forceBlur: Boolean = false
     ) {
         val density = context.resources.displayMetrics.density
         val pill = LinearLayout(context).apply {
@@ -295,7 +345,7 @@ class HudOverlay(private val context: Context) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        applyPillProps(cfg, pill, iconView, titleView, params, isDark)
+        applyPillProps(cfg, pill, iconView, titleView, params, isDark, forceBlur = forceBlur)
 
         pill.alpha = 1f
         pill.translationY = -((cfg.pillPosYDp + cfg.pillHeightDp + 16) * density)
@@ -398,7 +448,8 @@ class HudOverlay(private val context: Context) {
         edgeBar: View?,
         iconView: ImageView?,
         params: WindowManager.LayoutParams,
-        isDark: Boolean
+        isDark: Boolean,
+        forceBlur: Boolean = false
     ) {
         val dm = context.resources.displayMetrics
         val density = dm.density
@@ -453,15 +504,25 @@ class HudOverlay(private val context: Context) {
             }
         }
 
-        val useBlur = cfg.edgeBlurEnabled && cfg.edgeCardStyle == "filled"
+        val useBlur = forceBlur || (cfg.edgeBlurEnabled && cfg.edgeCardStyle == "filled")
         currentUseBlur = useBlur
-        val blurRadiusPx = Math.round(54f * density)
+        val blurRadiusPx = Math.round(GlassStyleHelper.pctToDp(cfg.glassBlurPct) * density)
         if (useBlur) {
             val existing = card.background as? FrostedPillDrawable
             if (existing != null) {
                 existing.updateCornerRadius(cornerPx)
+                existing.updateGlassStyle(blurRadiusPx, cfg.glassTintMode, cfg.glassOpacityPct, cfg.glassBorderEnabled)
+                card.invalidate()
             } else {
-                card.background = FrostedPillDrawable(isDark, density, cornerPx)
+                card.background = FrostedPillDrawable(
+                    context = context,
+                    isDark = isDark,
+                    density = density,
+                    cornerRadius = cornerPx,
+                    tintMode = cfg.glassTintMode,
+                    opacityPct = cfg.glassOpacityPct,
+                    borderEnabled = cfg.glassBorderEnabled
+                )
                 attachDynamicBlur(card, params, blurRadiusPx, cornerPx)
             }
         } else {
@@ -525,11 +586,12 @@ class HudOverlay(private val context: Context) {
         iconRes: Int,
         iconDrawable: Drawable?,
         isDark: Boolean,
-        minHoldMs: Long = 0L
+        minHoldMs: Long = 0L,
+        forceBlur: Boolean = false
     ) {
         val density = context.resources.displayMetrics.density
         val right = cfg.edgeSideRight
-        currentUseBlur = cfg.edgeBlurEnabled && cfg.edgeCardStyle == "filled"
+        currentUseBlur = forceBlur || (cfg.edgeBlurEnabled && cfg.edgeCardStyle == "filled")
 
         val container = FrameLayout(context).apply {
             clipChildren = false
@@ -564,7 +626,7 @@ class HudOverlay(private val context: Context) {
             alpha = 1f
         }
 
-        applyEdgeCardProps(cfg, card, glowView, edgeBar, iconView, params, isDark)
+        applyEdgeCardProps(cfg, card, glowView, edgeBar, iconView, params, isDark, forceBlur = forceBlur)
 
         val cardW = (cfg.edgeWidthDp * density)
         val cardH = (cfg.edgeHeightDp * density)
@@ -618,10 +680,12 @@ class HudOverlay(private val context: Context) {
         cfg: ConfigStore,
         iconRes: Int,
         iconDrawable: Drawable?,
-        isDark: Boolean
+        isDark: Boolean,
+        minHoldMs: Long = 0L,
+        forceBlur: Boolean = false
     ) {
         val density = context.resources.displayMetrics.density
-        val useBlur = cfg.cornerChipBlurEnabled && cfg.cornerChipCardStyle == "filled"
+        val useBlur = forceBlur || (cfg.cornerChipBlurEnabled && cfg.cornerChipCardStyle == "filled")
         currentUseBlur = useBlur
         val cornerPos = cfg.cornerChipCorner
         val isTop = cornerPos.startsWith("top_")
@@ -629,12 +693,20 @@ class HudOverlay(private val context: Context) {
         currentEdgeRight = right
         val sizePx = (48 * density).toInt()
         val cornerPx = 16f * density
-        val blurPx = Math.round(54f * density)
+        val blurPx = Math.round(GlassStyleHelper.pctToDp(cfg.glassBlurPct) * density)
         val accentColor = resolveAccentColor(cfg.cornerChipAccentMode, isDark)
 
         val chip = FrameLayout(context).apply {
             background = if (useBlur) {
-                FrostedPillDrawable(isDark, density, cornerPx)
+                FrostedPillDrawable(
+                    context = context,
+                    isDark = isDark,
+                    density = density,
+                    cornerRadius = cornerPx,
+                    tintMode = cfg.glassTintMode,
+                    opacityPct = cfg.glassOpacityPct,
+                    borderEnabled = cfg.glassBorderEnabled
+                )
             } else {
                 GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -720,7 +792,7 @@ class HudOverlay(private val context: Context) {
                 .setInterpolator(OvershootInterpolator(1.1f))
             if (!useBlur) anim.withLayer()
             anim.start()
-            handler.postDelayed(hideRunnable, cfg.cornerChipDurationMs)
+            handler.postDelayed(hideRunnable, maxOf(cfg.cornerChipDurationMs, minHoldMs))
         } catch (_: Throwable) {
             currentRoot = null
             currentPill = null
@@ -953,12 +1025,17 @@ class HudOverlay(private val context: Context) {
      * 4. Directional specular glass border highlight
      */
     private class FrostedPillDrawable(
+        private val context: Context,
         private val isDark: Boolean,
         private val density: Float,
-        private var cornerRadius: Float
+        private var cornerRadius: Float,
+        private var tintMode: String,
+        private var opacityPct: Int,
+        private var borderEnabled: Boolean
     ) : Drawable() {
 
         private var blurDrawable: Drawable? = null
+        private var currentBlurRadiusPx: Int = Math.round(GlassStyleHelper.pctToDp(GlassStyleHelper.DEFAULT_BLUR_PCT) * density)
         private var syncAlpha255: Int = 255
         private val clipPath = Path()
         private val rectF = RectF()
@@ -985,14 +1062,29 @@ class HudOverlay(private val context: Context) {
             invalidateSelf()
         }
 
+        fun updateGlassStyle(newBlurRadiusPx: Int, newTintMode: String, newOpacityPct: Int, newBorderEnabled: Boolean) {
+            currentBlurRadiusPx = newBlurRadiusPx.coerceAtLeast(0)
+            tintMode = newTintMode
+            opacityPct = newOpacityPct.coerceIn(0, 100)
+            borderEnabled = newBorderEnabled
+            blurDrawable?.let { bd ->
+                try {
+                    sSetBlurRadiusMethod?.invoke(bd, currentBlurRadiusPx)
+                } catch (_: Throwable) {
+                }
+            }
+            invalidateSelf()
+        }
+
         fun setBlurDrawable(bd: Drawable, effCorner: Float, blurRadius: Int) {
             blurDrawable = bd
             cornerRadius = effCorner
+            currentBlurRadiusPx = blurRadius.coerceAtLeast(0)
             bd.bounds = bounds
             bd.alpha = syncAlpha255
             bd.setVisible(syncAlpha255 > 0, false)
             try {
-                sSetBlurRadiusMethod?.invoke(bd, blurRadius)
+                sSetBlurRadiusMethod?.invoke(bd, currentBlurRadiusPx)
                 sSetCornerRadiusSingleMethod?.invoke(bd, effCorner)
             } catch (_: Throwable) {
             }
@@ -1072,23 +1164,30 @@ class HudOverlay(private val context: Context) {
 
             // 1. Live SurfaceFlinger blur
             blurDrawable?.let {
-                it.alpha = syncAlpha255
-                it.setVisible(true, false)
-                it.draw(canvas)
+                if (currentBlurRadiusPx > 0) {
+                    it.alpha = syncAlpha255
+                    it.setVisible(true, false)
+                    it.draw(canvas)
+                }
             }
 
-            // 2. Nothing OS FrostedBackdropDrawable-matched frosted tint (Dark smoky / Light milky)
+            // 2. NothingLayer-matched frosted tint (Nothing Neutral / Material You + p^1.6 opacity)
             val baseTint = if (isDark) 0x5C121214 else 0x72F4F4F6
-            val baseTintA = Color.alpha(baseTint)
+            val adjustedTint = GlassStyleHelper.adjustTintColor(context, baseTint, isDark, tintMode, opacityPct)
+            val baseTintA = Color.alpha(adjustedTint)
             val animTintA = Math.round(baseTintA * combinedAlpha)
             if (animTintA > 0) {
-                tintPaint.color = (baseTint and 0x00FFFFFF) or (animTintA shl 24)
+                tintPaint.color = (adjustedTint and 0x00FFFFFF) or (animTintA shl 24)
                 canvas.drawPath(clipPath, tintPaint)
             }
 
-            // 2b. Subtle vertical glass depth gradient
-            innerPaint.alpha = syncAlpha255
-            canvas.drawPath(clipPath, innerPaint)
+            // 2b. Subtle vertical glass depth gradient (scales with opacity so 0% stays crystal clear)
+            val depthFactor = minOf(1f, opacityPct / 63f)
+            val innerAlpha = Math.round(syncAlpha255 * depthFactor).coerceIn(0, 255)
+            if (innerAlpha > 0) {
+                innerPaint.alpha = innerAlpha
+                canvas.drawPath(clipPath, innerPaint)
+            }
 
             // 3. AGSL frosted glass micro-grain & subtle top specular sheen (Android 13+)
             if (Build.VERSION.SDK_INT >= 33 && !shaderFailed) {
@@ -1110,9 +1209,11 @@ class HudOverlay(private val context: Context) {
                 }
             }
 
-            // 4. Directional specular glass border highlight
-            borderPaint.alpha = syncAlpha255
-            canvas.drawPath(clipPath, borderPaint)
+            // 4. Optional directional specular glass border highlight
+            if (borderEnabled) {
+                borderPaint.alpha = syncAlpha255
+                canvas.drawPath(clipPath, borderPaint)
+            }
         }
 
         override fun setAlpha(alpha: Int) {
